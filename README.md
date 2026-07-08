@@ -29,28 +29,57 @@ the `Credit_Score` label. **XGBoost** delivers the best accuracy at **~79%**.
 `Credit_History_Age`, `Total_EMI_per_month`, `Amount_invested_monthly`,
 `Payment_Behaviour`, `Monthly_Balance`, and more.
 
-## Workflow
+## Class Distribution
 
-The notebook proceeds through the following stages:
+The target label `Credit_Score` is **imbalanced** — `Standard` accounts for
+just over half of the records, while `Good` is the smallest class:
+
+| Class | Count | Share |
+|-------|------:|------:|
+| Standard | 53,174 | 53.2% |
+| Poor | 28,998 | 29.0% |
+| Good | 17,828 | 17.8% |
+
+```
+Standard  ██████████████████████████  53.2%
+Poor      ██████████████              29.0%
+Good      █████████                   17.8%
+```
+
+The notebook also plots a KDE (density) curve of the encoded `Credit_Score`
+labels before modeling to visualize this skew. Because `Standard` dominates,
+accuracy alone can be misleading — the confusion matrices in the notebook show
+how each model performs per class.
+
+## Preprocessing
+
+The raw data is intentionally messy (placeholder strings, out-of-range numbers,
+mixed types, multi-valued fields), so most of the notebook is dedicated to
+cleaning it before modeling:
 
 1. **Data loading & inspection** — read the training CSV, review nulls and
    summary statistics.
 2. **Dropping unnecessary features** — remove identifier/leakage columns
    (`Customer_ID`, `Month`, `Name`, `ID`, `Payment_of_Min_Amount`).
-3. **Encoding categorical data** — `LabelEncoder` on `Occupation`,
+3. **Encoding categorical data** — `LabelEncoder` applied to `Occupation`,
    `Payment_Behaviour`, and `Credit_Mix`.
-4. **Cleaning garbage values** — strip placeholder/junk values from `SSN` and
-   convert it to a numeric type.
-5. **Feature transformation** — parse `Credit_History_Age` (e.g. "22 Years and
-   1 Months") into a single numeric value.
+4. **Cleaning garbage values** — drop junk `SSN` entries (e.g. `#F%$D@*&8`),
+   strip formatting, and cast `SSN` to a numeric type.
+5. **Feature transformation** — parse `Credit_History_Age` strings like
+   `"22 Years and 1 Months"` into a single numeric value via regex.
 6. **One-hot encoding loans** — split the multi-valued `Type_of_Loan` column
-   into individual binary loan-type features.
-7. **Outlier handling** — cap/replace extreme values using the IQR method and
-   clip out-of-range ages and interest rates.
-8. **Missing value imputation** — fill missing salary, credit limit, and age
-   values with sensible defaults/means.
-9. **Modeling** — split the data (70/30) and train four classifiers, comparing
-   their accuracy with confusion matrices.
+   into individual binary loan-type columns (auto loan, credit-builder loan,
+   home equity loan, etc.).
+7. **Type coercion** — strip stray `_` characters and empty strings from numeric
+   columns that were read as objects, then cast them to `float`.
+8. **Outlier handling** — cap extreme values with the **IQR method**
+   (1.5 × IQR fences), clip out-of-range `Age` (< 0 or > 100) and drop rows with
+   `Interest_Rate > 30`, and floor negative counts/amounts at 0.
+9. **Missing value imputation** — fill missing `Monthly_Inhand_Salary` with 0,
+   replace `_` in `Changed_Credit_Limit`, and impute invalid ages with the mean
+   of valid ages.
+10. **Train/test split** — split the cleaned data 70/30 with
+    `train_test_split` before fitting the models.
 
 ## Models & Results
 
